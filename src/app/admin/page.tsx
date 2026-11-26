@@ -14,7 +14,7 @@ import {
   ApplicationStatus,
   ContactStatus,
   ClubFormat,
-  EnglishLevel,
+  SessionLevel,
 } from '@/types';
 import {
   Shield,
@@ -136,7 +136,7 @@ export default function AdminPage() {
   const [newSessTitleUz, setNewSessTitleUz] = useState('');
   const [newSessTitleEn, setNewSessTitleEn] = useState('');
   const [newSessFormat, setNewSessFormat] = useState<ClubFormat>('offline');
-  const [newSessLevel, setNewSessLevel] = useState<EnglishLevel>('intermediate');
+  const [newSessLevel, setNewSessLevel] = useState<SessionLevel>('all_levels');
   const [newSessDate, setNewSessDate] = useState('');
   const [newSessTime, setNewSessTime] = useState('18:00');
   const [newSessDuration, setNewSessDuration] = useState(90);
@@ -191,18 +191,18 @@ export default function AdminPage() {
   }, []);
 
   // Fetch all dashboard data
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (showLoading = true) => {
     if (!token) return;
-    setLoadingData(true);
+    if (showLoading) setLoadingData(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
 
       // Parallel fetching
       const [statsRes, appsRes, sessRes, settingsRes] = await Promise.all([
-        fetch('/api/admin/stats', { headers }),
-        fetch('/api/applications', { headers }),
-        fetch('/api/sessions'),
-        fetch('/api/settings'),
+        fetch('/api/admin/stats', { headers, cache: 'no-store' }),
+        fetch('/api/applications', { headers, cache: 'no-store' }),
+        fetch('/api/sessions', { cache: 'no-store' }),
+        fetch('/api/settings', { cache: 'no-store' }),
       ]);
 
       const [statsData, appsData, sessData, settingsData] = await Promise.all([
@@ -258,8 +258,8 @@ export default function AdminPage() {
       // If Superadmin, also fetch admins list and audit logs
       if (currentUser?.role === 'superadmin') {
         const [usersRes, logsRes] = await Promise.all([
-          fetch('/api/admin/users', { headers }),
-          fetch('/api/admin/logs', { headers }),
+          fetch('/api/admin/users', { headers, cache: 'no-store' }),
+          fetch('/api/admin/logs', { headers, cache: 'no-store' }),
         ]);
         const [usersData, logsData] = await Promise.all([
           usersRes.json().catch(() => ({})),
@@ -271,7 +271,7 @@ export default function AdminPage() {
     } catch (err) {
       console.error('Error fetching admin data:', err);
     } finally {
-      setLoadingData(false);
+      if (showLoading) setLoadingData(false);
     }
   }, [token, currentUser]);
 
@@ -279,6 +279,17 @@ export default function AdminPage() {
   useEffect(() => {
     if (token && currentUser) {
       fetchData();
+      const intervalId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') fetchData(false);
+      }, 30_000);
+      const refreshOnFocus = () => {
+        if (document.visibilityState === 'visible') fetchData(false);
+      };
+      document.addEventListener('visibilitychange', refreshOnFocus);
+      return () => {
+        window.clearInterval(intervalId);
+        document.removeEventListener('visibilitychange', refreshOnFocus);
+      };
     }
   }, [token, currentUser, fetchData]);
 
@@ -836,7 +847,7 @@ export default function AdminPage() {
               }`}
             />
             <span className="text-ivory/90 text-[10px]">
-              {sseConnected ? 'Real-time Live (Ulandi)' : 'Qayta ulanmoqda...'}
+              {sseConnected ? 'Jonli • har 30 soniyada tekshiriladi' : 'Har 30 soniyada yangilanadi'}
             </span>
           </div>
         </div>
@@ -865,7 +876,7 @@ export default function AdminPage() {
           </div>
 
           <button
-            onClick={fetchData}
+            onClick={() => fetchData()}
             title="Ma'lumotlarni yangilash"
             className="p-1.5 text-ivory hover:text-gold rounded-lg hover:bg-white/10 transition-colors"
           >
@@ -1917,12 +1928,9 @@ export default function AdminPage() {
                     onChange={(e) => setNewSessLevel(e.target.value as any)}
                     className="w-full px-3 py-2 bg-surface-50 border border-gray-300 rounded-lg text-xs"
                   >
-                    <option value="beginner">Beginner (A1)</option>
-                    <option value="elementary">Elementary (A2)</option>
-                    <option value="pre_intermediate">Pre-Intermediate (B1)</option>
-                    <option value="intermediate">Intermediate (B1+)</option>
-                    <option value="upper_intermediate">Upper-Intermediate (B2)</option>
-                    <option value="advanced">Advanced (C1)</option>
+                    <option value="all_levels">Hamma uchun</option>
+                    <option value="pre_intermediate">B1</option>
+                    <option value="upper_intermediate">B2</option>
                   </select>
                 </div>
               </div>

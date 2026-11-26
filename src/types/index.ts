@@ -6,6 +6,8 @@ export type EnglishLevel =
   | 'upper_intermediate'
   | 'advanced';
 
+export type SessionLevel = EnglishLevel | 'all_levels';
+
 export type ClubFormat = 'online' | 'offline';
 
 export type ActivityCategory =
@@ -40,7 +42,7 @@ export interface ClubSession {
   title_uz: string;
   title_en: string;
   format: ClubFormat;
-  level: EnglishLevel;
+  level: SessionLevel;
   session_date: string; // YYYY-MM-DD
   start_time: string;   // HH:MM
   duration_minutes: number;

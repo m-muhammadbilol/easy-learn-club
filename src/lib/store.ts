@@ -9,7 +9,7 @@ import {
   AuditLog,
   DashboardStats,
   ClubFormat,
-  EnglishLevel,
+  SessionLevel,
   ContactStatus,
   ApplicationStatus,
   ClubSettings,
@@ -459,7 +459,7 @@ export async function getActivities(): Promise<Activity[]> {
 
 export async function getSessions(filters?: {
   format?: ClubFormat;
-  level?: EnglishLevel;
+  level?: SessionLevel;
   status?: string;
 }): Promise<ClubSession[]> {
   const db = await loadDatabase();
@@ -473,7 +473,9 @@ export async function getSessions(filters?: {
     list = list.filter((s) => s.format === filters.format);
   }
   if (filters?.level) {
-    list = list.filter((s) => s.level === filters.level);
+    if (filters.level !== 'all_levels') {
+      list = list.filter((s) => s.level === filters.level);
+    }
   }
   if (filters?.status) {
     list = list.filter((s) => s.status === filters.status);
@@ -986,7 +988,7 @@ export async function createSession(
     titleUz: string;
     titleEn: string;
     format: ClubFormat;
-    level: EnglishLevel;
+    level: SessionLevel;
     sessionDate: string;
     startTime: string;
     durationMinutes: number;

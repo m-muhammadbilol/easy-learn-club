@@ -63,6 +63,7 @@ export const createSessionSchema = z.object({
   titleEn: z.string().min(3),
   format: z.enum(["online", "offline"]),
   level: z.enum([
+    "all_levels",
     "beginner",
     "elementary",
     "pre_intermediate",

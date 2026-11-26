@@ -50,27 +50,33 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       // Load sessions if not preselected
-      fetch('/api/sessions')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success) {
-            setAvailableSessions(data.sessions);
-            if (preselectedSession) {
-              setSelectedSessionId(preselectedSession.id);
-            } else if (data.sessions.length > 0) {
-              // select first non-full session
-              const openOne = data.sessions.find(
-                (s: ClubSession) => s.available_capacity > 0 && s.status === 'open'
-              );
-              if (openOne) setSelectedSessionId(openOne.id);
+      const loadSessions = () =>
+        fetch('/api/sessions', { cache: 'no-store' })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.success) {
+              setAvailableSessions(data.sessions);
+              if (preselectedSession) {
+                setSelectedSessionId(preselectedSession.id);
+              } else if (data.sessions.length > 0) {
+                // Select the first available session without replacing a user's choice.
+                const openOne = data.sessions.find(
+                  (s: ClubSession) => s.available_capacity > 0 && s.status === 'open'
+                );
+                if (openOne) setSelectedSessionId((current) => current || openOne.id);
+              }
             }
-          }
-        })
-        .catch(console.error);
+          })
+          .catch(console.error);
+      loadSessions();
+      const intervalId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') loadSessions();
+      }, 30_000);
 
       // Reset form states
       setErrorMsg(null);
       setSuccessData(null);
+      return () => window.clearInterval(intervalId);
     }
   }, [isOpen, preselectedSession]);
 

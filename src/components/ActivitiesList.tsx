@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/locales';
-import { ClubSession, ClubFormat, EnglishLevel } from '@/types';
+import { ClubSession, ClubFormat, SessionLevel } from '@/types';
 import {
   Calendar,
   Clock,
@@ -24,12 +24,11 @@ export const ActivitiesList: React.FC<ActivitiesListProps> = ({ onSelectSession 
   const [sessions, setSessions] = useState<ClubSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [formatFilter, setFormatFilter] = useState<'all' | ClubFormat>('all');
-  const [levelFilter, setLevelFilter] = useState<'all' | EnglishLevel>('all');
+  const [levelFilter, setLevelFilter] = useState<SessionLevel>('all_levels');
 
   const fetchSessions = async () => {
     try {
-      setLoading(true);
-      const res = await fetch('/api/sessions');
+      const res = await fetch('/api/sessions', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setSessions(data.sessions);
@@ -43,11 +42,19 @@ export const ActivitiesList: React.FC<ActivitiesListProps> = ({ onSelectSession 
 
   useEffect(() => {
     fetchSessions();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') fetchSessions();
+    }, 30_000);
+    return () => window.clearInterval(intervalId);
   }, []);
 
   const filtered = sessions.filter((s) => {
     if (formatFilter !== 'all' && s.format !== formatFilter) return false;
-    if (levelFilter !== 'all' && s.level !== levelFilter) return false;
+    if (
+      levelFilter !== 'all_levels' &&
+      s.level !== levelFilter &&
+      !(levelFilter === 'pre_intermediate' && s.level === 'intermediate')
+    ) return false;
     return true;
   });
 
@@ -116,13 +123,9 @@ export const ActivitiesList: React.FC<ActivitiesListProps> = ({ onSelectSession 
               onChange={(e) => setLevelFilter(e.target.value as any)}
               className="px-3 py-1.5 bg-white border border-gold/40 rounded-lg text-xs font-medium text-gray-800 focus:outline-none focus:ring-1 focus:ring-burgundy"
             >
-              <option value="all">{t.activities.allLevels}</option>
-              <option value="beginner">{t.activities.levels.beginner}</option>
-              <option value="elementary">{t.activities.levels.elementary}</option>
-              <option value="pre_intermediate">{t.activities.levels.pre_intermediate}</option>
-              <option value="intermediate">{t.activities.levels.intermediate}</option>
-              <option value="upper_intermediate">{t.activities.levels.upper_intermediate}</option>
-              <option value="advanced">{t.activities.levels.advanced}</option>
+              <option value="all_levels">{t.activities.levels.all_levels}</option>
+              <option value="pre_intermediate">B1</option>
+              <option value="upper_intermediate">B2</option>
             </select>
           </div>
         </div>

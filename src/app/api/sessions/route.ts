@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessions, createSession } from '@/lib/store';
 import { getAuthFromRequest } from '@/lib/auth';
 import { createSessionSchema } from '@/lib/validations';
-import { ClubFormat, EnglishLevel } from '@/types';
+import { ClubFormat, SessionLevel } from '@/types';
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get('format') as ClubFormat) || undefined;
-    const level = (searchParams.get('level') as EnglishLevel) || undefined;
+    const level = (searchParams.get('level') as SessionLevel) || undefined;
     const status = searchParams.get('status') || undefined;
 
     const sessions = await getSessions({ format, level, status });
