@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { createClient } from '@supabase/supabase-js';
 import {
   Activity,
   ClubSession,
@@ -50,8 +51,21 @@ interface DatabaseSchema {
   settings: ClubSettings;
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'easy-learn-club')
+  : path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'club_data.json');
+const DATABASE_STATE_ID = 'main';
+const databaseRevisions = new WeakMap<DatabaseSchema, number>();
+
+function getSupabaseAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 // Subscribers for real-time events (SSE)
 type EventCallback = (event: { type: string; payload: any; timestamp: string }) => void;
@@ -337,55 +351,100 @@ function getInitialData(): DatabaseSchema {
   };
 }
 
-function loadDatabase(): DatabaseSchema {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+function normalizeDatabase(data: DatabaseSchema): DatabaseSchema {
+  if (!data.settings) {
+    data.settings = {
+      address_uz: "Toshkent shahri, Yunusobod tumani, Amir Temur shox ko'chasi",
+      address_en: 'Amir Temur Avenue, Yunusabad District, Tashkent, Uzbekistan',
+      phone: '+998 71 200 45 45',
+      email: 'info@easylearn.club',
+      telegram: '@easylearn_club',
+      instagram: '@easylearn_club',
+    };
+  }
+  data.sessions.forEach((session) => {
+    session.available_capacity = Math.max(0, session.total_capacity - session.reserved_capacity);
+    if (session.reserved_capacity >= session.total_capacity) session.status = 'full';
+  });
+  return data;
+}
+
+async function loadDatabase(): Promise<DatabaseSchema> {
+  const supabase = getSupabaseAdminClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('app_state')
+      .select('state, revision')
+      .eq('id', DATABASE_STATE_ID)
+      .maybeSingle();
+    if (error) throw new Error(`Could not load database state: ${error.message}`);
+    if (data) {
+      const state = normalizeDatabase(data.state as DatabaseSchema);
+      databaseRevisions.set(state, data.revision);
+      return state;
     }
+
+    const initial = getInitialData();
+    const { error: insertError } = await supabase.from('app_state').insert({
+      id: DATABASE_STATE_ID,
+      state: initial,
+      revision: 0,
+    });
+    if (insertError && insertError.code !== '23505') {
+      throw new Error(`Could not initialize database state: ${insertError.message}`);
+    }
+    if (insertError?.code === '23505') return loadDatabase();
+    databaseRevisions.set(initial, 0);
+    return initial;
+  }
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(DB_FILE)) {
       const initial = getInitialData();
       fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf8');
       return initial;
     }
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
-    const data = JSON.parse(raw) as DatabaseSchema;
-    if (!data.settings) {
-      data.settings = {
-        address_uz: "Toshkent shahri, Yunusobod tumani, Amir Temur shox ko'chasi",
-        address_en: "Amir Temur Avenue, Yunusabad District, Tashkent, Uzbekistan",
-        phone: "+998 71 200 45 45",
-        email: "info@easylearn.club",
-        telegram: "@easylearn_club",
-        instagram: "@easylearn_club",
-      };
-    }
-    // ensure available_capacity computation is in sync
-    data.sessions.forEach((s) => {
-      s.available_capacity = Math.max(0, s.total_capacity - s.reserved_capacity);
-      if (s.reserved_capacity >= s.total_capacity) {
-        s.status = 'full';
-      }
-    });
-    return data;
+    return normalizeDatabase(JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as DatabaseSchema);
   } catch (error) {
-    console.error('Error loading database file, falling back to initial seed:', error);
+    if (process.env.VERCEL) {
+      throw new Error(
+        'Temporary storage is unavailable. Configure Supabase to keep club data between requests.'
+      );
+    }
+    console.error('Error loading local database file, falling back to initial seed:', error);
     return getInitialData();
   }
 }
 
-function saveDatabase(data: DatabaseSchema): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  // calculate available_capacity strictly
-  data.sessions.forEach((s) => {
-    s.available_capacity = Math.max(0, s.total_capacity - s.reserved_capacity);
-    if (s.reserved_capacity >= s.total_capacity) {
-      s.status = 'full';
-    } else if (s.status === 'full' && s.reserved_capacity < s.total_capacity) {
-      s.status = 'open';
+async function saveDatabase(data: DatabaseSchema): Promise<void> {
+  data.sessions.forEach((session) => {
+    session.available_capacity = Math.max(0, session.total_capacity - session.reserved_capacity);
+    if (session.reserved_capacity >= session.total_capacity) {
+      session.status = 'full';
+    } else if (session.status === 'full') {
+      session.status = 'open';
     }
   });
+
+  const supabase = getSupabaseAdminClient();
+  if (supabase) {
+    const revision = databaseRevisions.get(data);
+    if (revision === undefined) throw new Error('Database revision is missing; reload and retry.');
+    const { data: updated, error } = await supabase
+      .from('app_state')
+      .update({ state: data, revision: revision + 1, updated_at: new Date().toISOString() })
+      .eq('id', DATABASE_STATE_ID)
+      .eq('revision', revision)
+      .select('revision')
+      .maybeSingle();
+    if (error) throw new Error(`Could not save database state: ${error.message}`);
+    if (!updated) throw new Error('DATABASE_CONFLICT: Data changed; reload and retry.');
+    databaseRevisions.set(data, updated.revision);
+    return;
+  }
+
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 
@@ -394,7 +453,7 @@ function saveDatabase(data: DatabaseSchema): void {
 // ==============================================================================
 
 export async function getActivities(): Promise<Activity[]> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   return db.activities.filter((a) => a.is_active);
 }
 
@@ -403,7 +462,7 @@ export async function getSessions(filters?: {
   level?: EnglishLevel;
   status?: string;
 }): Promise<ClubSession[]> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   let list = db.sessions.map((s) => ({
     ...s,
     available_capacity: Math.max(0, s.total_capacity - s.reserved_capacity),
@@ -424,7 +483,7 @@ export async function getSessions(filters?: {
 }
 
 export async function getSessionById(id: string): Promise<ClubSession | null> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   const session = db.sessions.find((s) => s.id === id);
   if (!session) return null;
   return {
@@ -445,7 +504,7 @@ export async function atomicReserveSeat(params: {
 }): Promise<{ application: Application; session: ClubSession }> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const sessionIndex = db.sessions.findIndex((s) => s.id === params.sessionId);
     if (sessionIndex === -1) {
       throw new Error('SESSION_NOT_FOUND');
@@ -456,7 +515,7 @@ export async function atomicReserveSeat(params: {
     // Check capacity atomically under mutex
     if (session.reserved_capacity >= session.total_capacity || session.status === 'full') {
       session.status = 'full';
-      saveDatabase(db);
+      await saveDatabase(db);
       throw new Error('CAPACITY_FULL');
     }
 
@@ -499,7 +558,7 @@ export async function atomicReserveSeat(params: {
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     const fullSession = {
       ...session,
@@ -536,7 +595,7 @@ export async function atomicRejectApplication(
 ): Promise<Application> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const appIndex = db.applications.findIndex((a) => a.id === applicationId);
     if (appIndex === -1) {
       throw new Error('APPLICATION_NOT_FOUND');
@@ -581,7 +640,7 @@ export async function atomicRejectApplication(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     const fullApp = {
       ...app,
@@ -608,7 +667,7 @@ export async function atomicApproveApplication(
 ): Promise<Application> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const appIndex = db.applications.findIndex((a) => a.id === applicationId);
     if (appIndex === -1) {
       throw new Error('APPLICATION_NOT_FOUND');
@@ -632,7 +691,7 @@ export async function atomicApproveApplication(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     const session = db.sessions.find((s) => s.id === app.session_id);
     const fullApp = {
@@ -662,7 +721,7 @@ export async function updateContactStatus(params: {
 }): Promise<Application> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const appIndex = db.applications.findIndex((a) => a.id === params.applicationId);
     if (appIndex === -1) {
       throw new Error('APPLICATION_NOT_FOUND');
@@ -689,7 +748,7 @@ export async function updateContactStatus(params: {
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     const session = db.sessions.find((s) => s.id === app.session_id);
     const fullApp = {
@@ -717,7 +776,7 @@ export async function getApplications(filters?: {
   page?: number;
   limit?: number;
 }): Promise<{ applications: Application[]; total: number }> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   let list = db.applications.map((app) => {
     const session = db.sessions.find((s) => s.id === app.session_id);
     return {
@@ -764,7 +823,7 @@ export async function getApplications(filters?: {
 // DASHBOARD STATS
 // ------------------------------------------------------------------------------
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   const totalApplications = db.applications.length;
   const pendingApplications = db.applications.filter((a) => a.status === 'pending').length;
   const approvedApplications = db.applications.filter((a) => a.status === 'approved').length;
@@ -796,7 +855,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 // AUDIT LOGS (SUPERADMIN ONLY)
 // ------------------------------------------------------------------------------
 export async function getAuditLogs(): Promise<AuditLog[]> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   return db.auditLogs.slice(0, 100);
 }
 
@@ -807,7 +866,7 @@ export async function verifyAdminCredentials(
   email: string,
   passwordAttempt: string
 ): Promise<AdminUser | null> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   const admin = db.admins.find(
     (a) => a.email.toLowerCase() === email.toLowerCase() && a.is_active
   );
@@ -816,7 +875,7 @@ export async function verifyAdminCredentials(
 
   // Update last login
   admin.last_login_at = new Date().toISOString();
-  saveDatabase(db);
+  await saveDatabase(db);
 
   return {
     id: admin.id,
@@ -830,7 +889,7 @@ export async function verifyAdminCredentials(
 }
 
 export async function getAdminUsers(): Promise<AdminUser[]> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   return db.admins.map(({ passwordHash, ...rest }) => rest);
 }
 
@@ -844,7 +903,7 @@ export async function toggleAdminStatus(
 
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const admin = db.admins.find((a) => a.id === targetAdminId);
     if (!admin) {
       throw new Error('Admin user not found');
@@ -867,7 +926,7 @@ export async function toggleAdminStatus(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
     const { passwordHash, ...safeUser } = admin;
     return safeUser;
   } finally {
@@ -885,7 +944,7 @@ export async function createAdminUser(
 
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     if (db.admins.some((a) => a.email.toLowerCase() === data.email.toLowerCase())) {
       throw new Error('An administrator with this email already exists');
     }
@@ -913,7 +972,7 @@ export async function createAdminUser(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
     const { passwordHash, ...safeUser } = newAdmin;
     return safeUser;
   } finally {
@@ -938,7 +997,7 @@ export async function createSession(
 ): Promise<ClubSession> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const newSession: ClubSession & { reserved_capacity: number } = {
       id: `sess-${Date.now()}`,
       activity_id: data.activityId,
@@ -970,7 +1029,7 @@ export async function createSession(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
     return newSession;
   } finally {
     release();
@@ -983,7 +1042,7 @@ export async function deleteSession(
 ): Promise<boolean> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const index = db.sessions.findIndex((s) => s.id === sessionId);
     if (index === -1) {
       throw new Error('SESSION_NOT_FOUND');
@@ -1002,7 +1061,7 @@ export async function deleteSession(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     broadcastRealtimeEvent('SESSION_DELETED', { sessionId });
 
@@ -1013,7 +1072,7 @@ export async function deleteSession(
 }
 
 export async function getClubSettings(): Promise<ClubSettings> {
-  const db = loadDatabase();
+  const db = await loadDatabase();
   return db.settings;
 }
 
@@ -1027,7 +1086,7 @@ export async function updateClubSettings(
 
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     db.settings = {
       ...db.settings,
       ...newSettings,
@@ -1044,7 +1103,7 @@ export async function updateClubSettings(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
 
     broadcastRealtimeEvent('SETTINGS_UPDATED', { settings: db.settings });
 
@@ -1061,7 +1120,7 @@ export async function updateAdminProfile(
 ): Promise<AdminUser> {
   const release = await dbMutex.acquire();
   try {
-    const db = loadDatabase();
+    const db = await loadDatabase();
     const admin = db.admins.find((a) => a.id === adminId);
     if (!admin) {
       throw new Error('Admin topilmadi');
@@ -1092,7 +1151,7 @@ export async function updateAdminProfile(
       created_at: new Date().toISOString(),
     });
 
-    saveDatabase(db);
+    await saveDatabase(db);
     const { passwordHash, ...safeUser } = admin;
     return safeUser;
   } finally {

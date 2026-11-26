@@ -4,9 +4,10 @@ import { getAuthFromRequest } from '@/lib/auth';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params;
     const auth = getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
@@ -15,7 +16,7 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const reason = body?.reason;
 
-    const application = await atomicRejectApplication(params.id, auth, reason);
+    const application = await atomicRejectApplication(id, auth, reason);
     return NextResponse.json({
       success: true,
       message: 'Application rejected and seat atomically released',

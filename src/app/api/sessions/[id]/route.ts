@@ -4,15 +4,16 @@ import { getAuthFromRequest } from '@/lib/auth';
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params;
     const auth = getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
     }
 
-    await deleteSession(params.id, auth);
+    await deleteSession(id, auth);
     return NextResponse.json({ success: true, message: 'Session deleted successfully' });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 400 });

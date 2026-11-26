@@ -5,9 +5,10 @@ import { contactOutcomeSchema } from '@/lib/validations';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await params;
     const auth = getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
@@ -15,7 +16,7 @@ export async function POST(
 
     const body = await req.json();
     const validated = contactOutcomeSchema.parse({
-      applicationId: params.id,
+      applicationId: id,
       contactStatus: body.contactStatus,
       internalNotes: body.internalNotes,
     });
