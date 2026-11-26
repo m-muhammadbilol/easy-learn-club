@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-burgundy: #680B18;
+  --color-dark-burgundy: #400710;
+  --color-ivory: #F5EBD8;
+  --color-gold: #D7BD87;
+  --color-white: #FFFFFF;
+}
+
+body {
+  color: #2D1418;
+  background-color: #FAF7F2;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Custom luxury scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F5EBD8;
+}
+::-webkit-scrollbar-thumb {
+  background: #D7BD87;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #680B18;
+}
+
+/* Academic typography flourishes */
+.font-academic {
+  font-family: 'Georgia', 'Cambria', 'Times New Roman', serif;
+}
+
+/* Subtle gold border glow */
+.border-gold-glow {
+  border-color: #D7BD87;
+  box-shadow: 0 0 15px rgba(215, 189, 135, 0.25);
+}
+
+/* Animations */
+@keyframes toastIn {
+  from {
+    transform: translateY(-20px) scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-toast {
+  animation: toastIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pulseBadge {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+.animate-badge-pulse {
+  animation: pulseBadge 1.8s infinite ease-in-out;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
