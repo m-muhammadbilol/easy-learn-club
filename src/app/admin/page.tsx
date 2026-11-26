@@ -140,7 +140,7 @@ export default function AdminPage() {
   const [newSessDate, setNewSessDate] = useState('');
   const [newSessTime, setNewSessTime] = useState('18:00');
   const [newSessDuration, setNewSessDuration] = useState(90);
-  const [newSessLocation, setNewSessLocation] = useState('Easy Learn Hall (Toshkent, Amir Temur sh.)');
+  const [newSessLocation, setNewSessLocation] = useState('FDTU 1-son akademik litsey');
   const [newSessCapacity, setNewSessCapacity] = useState(15);
   const [creatingSession, setCreatingSession] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -1995,7 +1995,7 @@ export default function AdminPage() {
                   required
                   value={newSessLocation}
                   onChange={(e) => setNewSessLocation(e.target.value)}
-                  placeholder="Easy Learn Hall yoki Google Meet link"
+                  placeholder="FDTU 1-son akademik litsey yoki Google Meet havolasi"
                   className="w-full px-3 py-2 bg-surface-50 border border-gray-300 rounded-lg text-xs"
                 />
               </div>

@@ -178,7 +178,7 @@ function getInitialData(): DatabaseSchema {
       session_date: '2026-11-28',
       start_time: '18:30',
       duration_minutes: 90,
-      location_or_link: 'Easy Learn Hall (Toshkent, Amir Temur sh. 14)',
+      location_or_link: 'FDTU 1-son akademik litsey',
       total_capacity: 15,
       reserved_capacity: 12,
       available_capacity: 3,
@@ -195,7 +195,7 @@ function getInitialData(): DatabaseSchema {
       session_date: '2026-11-29',
       start_time: '16:00',
       duration_minutes: 90,
-      location_or_link: 'Easy Learn Hall (Toshkent, Amir Temur sh. 14)',
+      location_or_link: 'FDTU 1-son akademik litsey',
       total_capacity: 12,
       reserved_capacity: 11,
       available_capacity: 1, // Only 1 left! Demonstrates high demand
@@ -246,7 +246,7 @@ function getInitialData(): DatabaseSchema {
       session_date: '2026-12-02',
       start_time: '17:00',
       duration_minutes: 90,
-      location_or_link: 'Easy Learn Hall (Toshkent, Amir Temur sh. 14)',
+      location_or_link: 'FDTU 1-son akademik litsey',
       total_capacity: 18,
       reserved_capacity: 14,
       available_capacity: 4,
@@ -333,8 +333,8 @@ function getInitialData(): DatabaseSchema {
   ];
 
   const settings: ClubSettings = {
-    address_uz: "Toshkent shahri, Yunusobod tumani, Amir Temur shox ko'chasi",
-    address_en: "Amir Temur Avenue, Yunusabad District, Tashkent, Uzbekistan",
+    address_uz: "Farg'ona shahri, FDTU 1-son akademik litsey",
+    address_en: 'FDTU No. 1 Academic Lyceum, Fergana, Uzbekistan',
     phone: "+998 71 200 45 45",
     email: "info@easylearn.club",
     telegram: "@easylearn_club",
@@ -354,8 +354,8 @@ function getInitialData(): DatabaseSchema {
 function normalizeDatabase(data: DatabaseSchema): DatabaseSchema {
   if (!data.settings) {
     data.settings = {
-      address_uz: "Toshkent shahri, Yunusobod tumani, Amir Temur shox ko'chasi",
-      address_en: 'Amir Temur Avenue, Yunusabad District, Tashkent, Uzbekistan',
+      address_uz: "Farg'ona shahri, FDTU 1-son akademik litsey",
+      address_en: 'FDTU No. 1 Academic Lyceum, Fergana, Uzbekistan',
       phone: '+998 71 200 45 45',
       email: 'info@easylearn.club',
       telegram: '@easylearn_club',

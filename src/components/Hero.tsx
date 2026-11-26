@@ -70,7 +70,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenRegisterModal }) => {
                   EASY LEARN CLUB
                 </p>
                 <p className="text-xs text-ivory/70 uppercase tracking-widest mt-0.5">
-                  Tashkent • Speaking Forum
+                  Farg'ona • Speaking Forum
                 </p>
               </div>
             </div>

@@ -202,7 +202,7 @@ export const uz = {
   footer: {
     brandDesc: "Easy Learn Club — ingliz tilida erkin va akademik muloqot qiluvchilarning yetakchi jamiyati.",
     contactTitle: "Bog'lanish",
-    address: "Toshkent shahri, Yunusobod tumani, Amir Temur shox ko'chasi",
+    address: "Farg'ona shahri, FDTU 1-son akademik litsey",
     phone: "+998 71 200 45 45",
     email: "info@easylearn.club",
     telegram: "@easylearn_club",

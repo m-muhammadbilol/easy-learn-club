@@ -31,7 +31,7 @@ export const en: typeof uz = {
     card2_title: "Tiered Proficiency Groups",
     card2_desc: "Tailored cohorts from Beginner to Advanced ensure you debate and converse with peers of matching capability.",
     card3_title: "Hybrid Online & Offline Formats",
-    card3_desc: "Participate in our refined academic hall in Tashkent or join globally via interactive HD video sessions.",
+    card3_desc: "Join us at our academic hall in Fergana or participate globally through interactive video sessions.",
     card4_title: "Strictly Capped Capacities",
     card4_desc: "Every session maintains strict participant limits to guarantee ample speaking and presentation time for each member.",
   },
@@ -204,7 +204,7 @@ export const en: typeof uz = {
   footer: {
     brandDesc: "Easy Learn Club is a premier educational speaking community dedicated to fostering English fluency, debate rigor, and communication excellence.",
     contactTitle: "Contact Us",
-    address: "Amir Temur Avenue, Yunusabad District, Tashkent, Uzbekistan",
+    address: "FDTU No. 1 Academic Lyceum, Fergana, Uzbekistan",
     phone: "+998 71 200 45 45",
     email: "info@easylearn.club",
     telegram: "@easylearn_club",
