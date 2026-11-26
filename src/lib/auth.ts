@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
+import { isAdminSessionActive } from '@/lib/store';
 
 export interface AuthSession {
   id: string;
@@ -60,7 +61,7 @@ export function verifySessionToken(token: string | null): AuthSession | null {
   }
 }
 
-export function getAuthFromRequest(req: NextRequest): AuthSession | null {
+export async function getAuthFromRequest(req: NextRequest): Promise<AuthSession | null> {
   const authHeader = req.headers.get('authorization');
   let token: string | null = null;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -70,5 +71,7 @@ export function getAuthFromRequest(req: NextRequest): AuthSession | null {
     const cookie = req.cookies.get('elc_admin_token');
     if (cookie) token = cookie.value;
   }
-  return verifySessionToken(token);
+  const session = verifySessionToken(token);
+  if (!session || !(await isAdminSessionActive(session.id))) return null;
+  return session;
 }

@@ -4,7 +4,7 @@ import { getAuthFromRequest } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = getAuthFromRequest(req);
+    const auth = await getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
     }

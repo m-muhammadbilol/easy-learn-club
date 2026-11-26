@@ -153,6 +153,12 @@ export const en: typeof uz = {
       confirmApproveDesc: "The student's seat reservation will remain locked, and you can proceed to log phone contact.",
       cancel: "Cancel",
       noApplications: "No applications found matching your criteria",
+      delete: "Delete",
+      clearHistory: "Clear history",
+      confirmDelete: "Permanently delete this application? Its reserved seat will be released.",
+      confirmClearHistory: "Permanently delete all application history? Reserved seats will be released.",
+      deleteFailed: "Could not delete the application",
+      clearFailed: "Could not clear application history",
     },
     contact: {
       title: "Log Outreach & Contact Outcome",
@@ -190,6 +196,8 @@ export const en: typeof uz = {
       active: "Active",
       inactive: "Inactive",
       toggleStatus: "Toggle Status",
+      deleteAdmin: "Delete Admin",
+      confirmDeleteAdmin: "Permanently delete this admin account?",
     },
     auditLogs: {
       title: "Security & Audit Trail (Superadmin Only)",

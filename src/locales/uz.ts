@@ -151,6 +151,12 @@ export const uz = {
       confirmApproveDesc: "Qatnashchi o'rni saqlanib qoladi va unga qo'ng'iroq qilish holatini qayd etishingiz mumkin.",
       cancel: "Bekor qilish",
       noApplications: "Hozircha arizalar mavjud emas",
+      delete: "O'chirish",
+      clearHistory: "Tarixni tozalash",
+      confirmDelete: "Ushbu arizani butunlay o'chirmoqchimisiz? Band qilingan joy bo'shatiladi.",
+      confirmClearHistory: "Barcha arizalar tarixini butunlay o'chirmoqchimisiz? Band qilingan joylar bo'shatiladi.",
+      deleteFailed: "Arizani o'chirib bo'lmadi",
+      clearFailed: "Arizalar tarixini tozalab bo'lmadi",
     },
     contact: {
       title: "Aloqa holatini qayd etish",
@@ -188,6 +194,8 @@ export const uz = {
       active: "Faol",
       inactive: "Nofaol",
       toggleStatus: "Holatini o'zgartirish",
+      deleteAdmin: "Adminni o'chirish",
+      confirmDeleteAdmin: "Ushbu admin hisobini butunlay o'chirmoqchimisiz?",
     },
     auditLogs: {
       title: "Audit xavfsizlik jurnali (Faqat Superadmin)",

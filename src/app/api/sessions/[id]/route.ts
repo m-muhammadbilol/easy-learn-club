@@ -8,7 +8,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const auth = getAuthFromRequest(req);
+    const auth = await getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
     }

@@ -335,6 +335,10 @@ export default function AdminPage() {
         fetchData();
       });
 
+      eventSource.addEventListener('APPLICATION_DELETED', () => {
+        fetchData();
+      });
+
       eventSource.addEventListener('SESSION_DELETED', () => {
         fetchData();
       });
@@ -648,6 +652,52 @@ export default function AdminPage() {
       }
     } catch (e) {
       console.error('Toggle admin status error:', e);
+    }
+  };
+
+  const handleDeleteAdmin = async (admin: AdminUser) => {
+    if (!token || !window.confirm(`${t.admin.adminsManagement.confirmDeleteAdmin}\n${admin.email}`)) return;
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ adminId: admin.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not delete admin');
+      fetchData();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Adminni o\'chirib bo\'lmadi');
+    }
+  };
+
+  const handleDeleteApplication = async (application: Application) => {
+    if (!token || !window.confirm(`${t.admin.applications.confirmDelete}\n${application.student_name}`)) return;
+    try {
+      const res = await fetch(`/api/applications/${application.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || t.admin.applications.deleteFailed);
+      fetchData();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : t.admin.applications.deleteFailed);
+    }
+  };
+
+  const handleClearApplicationHistory = async () => {
+    if (!token || !window.confirm(t.admin.applications.confirmClearHistory)) return;
+    try {
+      const res = await fetch('/api/applications', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || t.admin.applications.clearFailed);
+      fetchData();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : t.admin.applications.clearFailed);
     }
   };
 
@@ -1165,6 +1215,16 @@ export default function AdminPage() {
                 >
                   {t.admin.applications.statusRejected}
                 </button>
+                {currentUser.role === 'superadmin' && (
+                  <button
+                    onClick={handleClearApplicationHistory}
+                    disabled={applications.length === 0}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {t.admin.applications.clearHistory}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1265,6 +1325,15 @@ export default function AdminPage() {
                           >
                             <UserX className="w-3.5 h-3.5" />
                             <span>Rad etish</span>
+                          </button>
+                        )}
+                        {currentUser.role === 'superadmin' && (
+                          <button
+                            onClick={() => handleDeleteApplication(app)}
+                            title={t.admin.applications.delete}
+                            className="px-2 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-bold text-xs inline-flex items-center justify-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
@@ -1410,6 +1479,16 @@ export default function AdminPage() {
                                 >
                                   <UserX className="w-3.5 h-3.5" />
                                   <span>{t.admin.applications.reject}</span>
+                                </button>
+                              )}
+                              {currentUser.role === 'superadmin' && (
+                                <button
+                                  onClick={() => handleDeleteApplication(app)}
+                                  title={t.admin.applications.delete}
+                                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs inline-flex items-center gap-1"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>{t.admin.applications.delete}</span>
                                 </button>
                               )}
                             </td>
@@ -1801,12 +1880,22 @@ export default function AdminPage() {
                         </td>
                         <td className="py-3 px-4 text-right">
                           {admin.role !== 'superadmin' && (
-                            <button
-                              onClick={() => handleToggleAdminStatus(admin.id)}
-                              className="text-xs text-burgundy hover:underline font-semibold"
-                            >
-                              {t.admin.adminsManagement.toggleStatus}
-                            </button>
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                onClick={() => handleToggleAdminStatus(admin.id)}
+                                className="text-xs text-burgundy hover:underline font-semibold"
+                              >
+                                {t.admin.adminsManagement.toggleStatus}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteAdmin(admin)}
+                                title={t.admin.adminsManagement.deleteAdmin}
+                                className="text-xs text-red-600 hover:underline font-semibold inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {t.admin.adminsManagement.deleteAdmin}
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminUsers, createAdminUser, toggleAdminStatus } from '@/lib/store';
+import { getAdminUsers, createAdminUser, toggleAdminStatus, deleteAdminUser } from '@/lib/store';
 import { getAuthFromRequest } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = getAuthFromRequest(req);
+    const auth = await getAuthFromRequest(req);
     if (!auth) {
       return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
     }
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = getAuthFromRequest(req);
+    const auth = await getAuthFromRequest(req);
     if (!auth || auth.role !== 'superadmin') {
       return NextResponse.json(
         {
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const auth = getAuthFromRequest(req);
+    const auth = await getAuthFromRequest(req);
     if (!auth || auth.role !== 'superadmin') {
       return NextResponse.json({ success: false, error: 'FORBIDDEN_SUPERADMIN_ONLY' }, { status: 403 });
     }
@@ -72,6 +72,23 @@ export async function PATCH(req: NextRequest) {
 
     const updated = await toggleAdminStatus(adminId, auth);
     return NextResponse.json({ success: true, user: updated });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await getAuthFromRequest(req);
+    if (!auth || auth.role !== 'superadmin') {
+      return NextResponse.json({ success: false, error: 'FORBIDDEN_SUPERADMIN_ONLY' }, { status: 403 });
+    }
+    const { adminId } = await req.json();
+    if (!adminId || typeof adminId !== 'string') {
+      return NextResponse.json({ success: false, error: 'adminId is required' }, { status: 400 });
+    }
+    await deleteAdminUser(adminId, auth);
+    return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 400 });
   }

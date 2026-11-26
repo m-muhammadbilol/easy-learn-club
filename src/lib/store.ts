@@ -821,6 +821,95 @@ export async function getApplications(filters?: {
   return { applications: paginated, total };
 }
 
+export async function deleteApplication(
+  applicationId: string,
+  operatorUser: { id: string; email: string; role: string }
+): Promise<void> {
+  if (operatorUser.role !== 'superadmin') {
+    throw new Error('FORBIDDEN: Only Superadmin can delete application history');
+  }
+
+  const release = await dbMutex.acquire();
+  try {
+    const db = await loadDatabase();
+    const index = db.applications.findIndex((application) => application.id === applicationId);
+    if (index === -1) throw new Error('APPLICATION_NOT_FOUND');
+
+    const [application] = db.applications.splice(index, 1);
+    if (!application.seat_released) {
+      const session = db.sessions.find((item) => item.id === application.session_id);
+      if (session) {
+        session.reserved_capacity = Math.max(0, session.reserved_capacity - 1);
+        session.available_capacity = Math.max(0, session.total_capacity - session.reserved_capacity);
+        if (session.status === 'full' && session.reserved_capacity < session.total_capacity) {
+          session.status = 'open';
+        }
+      }
+    }
+
+    db.auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      admin_id: operatorUser.id,
+      admin_email: operatorUser.email,
+      action: 'APPLICATION_DELETED',
+      entity_type: 'application',
+      entity_id: applicationId,
+      details: JSON.stringify({ sessionId: application.session_id, seatReleased: !application.seat_released }),
+      created_at: new Date().toISOString(),
+    });
+
+    await saveDatabase(db);
+    broadcastRealtimeEvent('APPLICATION_DELETED', { applicationId, sessionId: application.session_id });
+  } finally {
+    release();
+  }
+}
+
+export async function clearApplicationHistory(
+  operatorUser: { id: string; email: string; role: string }
+): Promise<number> {
+  if (operatorUser.role !== 'superadmin') {
+    throw new Error('FORBIDDEN: Only Superadmin can delete application history');
+  }
+
+  const release = await dbMutex.acquire();
+  try {
+    const db = await loadDatabase();
+    const deletedCount = db.applications.length;
+    if (deletedCount === 0) return 0;
+
+    const releasedBySession = new Map<string, number>();
+    db.applications.forEach((application) => {
+      if (!application.seat_released) {
+        releasedBySession.set(application.session_id, (releasedBySession.get(application.session_id) || 0) + 1);
+      }
+    });
+    db.sessions.forEach((session) => {
+      const released = releasedBySession.get(session.id) || 0;
+      session.reserved_capacity = Math.max(0, session.reserved_capacity - released);
+      session.available_capacity = Math.max(0, session.total_capacity - session.reserved_capacity);
+      if (session.status === 'full' && session.reserved_capacity < session.total_capacity) session.status = 'open';
+    });
+    db.applications = [];
+    db.auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      admin_id: operatorUser.id,
+      admin_email: operatorUser.email,
+      action: 'APPLICATION_HISTORY_CLEARED',
+      entity_type: 'application',
+      entity_id: 'all',
+      details: JSON.stringify({ deletedCount }),
+      created_at: new Date().toISOString(),
+    });
+
+    await saveDatabase(db);
+    broadcastRealtimeEvent('APPLICATION_DELETED', { all: true, deletedCount });
+    return deletedCount;
+  } finally {
+    release();
+  }
+}
+
 // ------------------------------------------------------------------------------
 // DASHBOARD STATS
 // ------------------------------------------------------------------------------
@@ -895,6 +984,11 @@ export async function getAdminUsers(): Promise<AdminUser[]> {
   return db.admins.map(({ passwordHash, ...rest }) => rest);
 }
 
+export async function isAdminSessionActive(adminId: string): Promise<boolean> {
+  const db = await loadDatabase();
+  return db.admins.some((admin) => admin.id === adminId && admin.is_active);
+}
+
 export async function toggleAdminStatus(
   targetAdminId: string,
   operatorUser: { id: string; role: string; email: string }
@@ -931,6 +1025,40 @@ export async function toggleAdminStatus(
     await saveDatabase(db);
     const { passwordHash, ...safeUser } = admin;
     return safeUser;
+  } finally {
+    release();
+  }
+}
+
+export async function deleteAdminUser(
+  targetAdminId: string,
+  operatorUser: { id: string; role: string; email: string }
+): Promise<void> {
+  if (operatorUser.role !== 'superadmin') {
+    throw new Error('FORBIDDEN: Only Superadmin can delete admin accounts');
+  }
+
+  const release = await dbMutex.acquire();
+  try {
+    const db = await loadDatabase();
+    const index = db.admins.findIndex((admin) => admin.id === targetAdminId);
+    if (index === -1) throw new Error('Admin user not found');
+    const target = db.admins[index];
+    if (target.role === 'superadmin' || target.id === operatorUser.id) {
+      throw new Error('FORBIDDEN: Superadmin accounts cannot be deleted');
+    }
+    db.admins.splice(index, 1);
+    db.auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      admin_id: operatorUser.id,
+      admin_email: operatorUser.email,
+      action: 'ADMIN_USER_DELETED',
+      entity_type: 'admin_user',
+      entity_id: targetAdminId,
+      details: JSON.stringify({ email: target.email }),
+      created_at: new Date().toISOString(),
+    });
+    await saveDatabase(db);
   } finally {
     release();
   }
